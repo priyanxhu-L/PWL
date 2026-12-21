@@ -90,6 +90,7 @@ export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname,
       bucket = storage(env.DB);
+    if (path.startsWith("/ocr/") && req.method === "GET") return ocrAsset(path.slice(5));
     if (path == "/pin") {
       try {
         return await auth(req, bucket);
@@ -285,4 +286,34 @@ function storage(db) {
       return r[0].meta.changes ? { etag: v } : null;
     },
   };
+}
+// Only these pinned OCR assets can be fetched. Images stay in the browser.
+const ocrFiles = {
+  "tesseract.min.js":["npm/tesseract.js@7.0.0/dist/","000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e"],
+  "worker.min.js":["npm/tesseract.js@7.0.0/dist/","576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d"],
+  "tesseract-core-lstm.js":["npm/tesseract.js-core@7.0.0/","6510efc4e8b45c5465df30679b9911ffe0071cd2ee982fa064e6f5136ef2de85"],
+  "tesseract-core-lstm.wasm":["npm/tesseract.js-core@7.0.0/","66b17df6e20c5329a17ffa9c202a47eaa3e32500b253d4c7f38e7f2bc01457c3"],
+  "eng.traineddata":["gh/tesseract-ocr/tessdata_fast@4.1.0/","7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"]
+};
+async function ocrAsset(name) {
+  if (!Object.hasOwn(ocrFiles,name)) return reply({},404);
+  const [path,hash]=ocrFiles[name];
+  const sources=["https://cdn.jsdelivr.net/"+path+name,
+    path.startsWith("npm/") ? "https://unpkg.com/"+path.slice(4)+name :
+    "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata"];
+  for (const url of sources) {
+    try {
+      const response=await fetch(url,{cf:{cacheEverything:true,cacheTtl:86400}});
+      if(!response.ok) continue;
+      const bytes=await response.arrayBuffer();
+      if(hex(await crypto.subtle.digest("SHA-256",bytes))!==hash) continue;
+      return new Response(bytes,{headers:{
+        "Content-Type":name.endsWith(".js")?"text/javascript":name.endsWith(".wasm")?"application/wasm":"application/octet-stream",
+        "Cache-Control":"public,max-age=604800",
+        "Content-Security-Policy":"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'",
+        "X-Content-Type-Options":"nosniff"
+      }});
+    } catch {}
+  }
+  return reply({},503);
 }
