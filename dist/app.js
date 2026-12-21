@@ -641,7 +641,7 @@ function changeLevel(level, finish = null) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          key: location.hash.slice(1),
+          key: localStorage.pwlDevice,
           pin: v.pin,
           level,
           finish,

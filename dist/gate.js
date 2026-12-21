@@ -1,6 +1,6 @@
 (() => {
-  const key = location.hash.slice(1),
-    box = document.getElementById("gate"),
+  let key = localStorage.pwlDevice || "";
+  const box = document.getElementById("gate"),
     form = box.querySelector("form"),
     pin = form.elements.pin,
     confirm = form.elements.repeat,
@@ -18,7 +18,7 @@
     let data = await r.json();
     if (r.status === 403)
       throw Error(
-        "Open your complete private bookmark, including the part after #.",
+        "Invalid device code. Copy it from your Cloudflare account.",
       );
     if (r.status === 401)
       throw Error("Incorrect PIN. Attempts left · " + data.left);
@@ -30,16 +30,36 @@
     if (!r.ok) throw Error("Could not connect. Refresh to retry.");
     return data;
   }
+  const pair = document.createElement("form");
+  pair.hidden = true;
+  pair.innerHTML = `<input type="password" aria-label="Device code" autocomplete="off" placeholder="Paste device code" required style="letter-spacing:normal;font-size:16px">
+    <button class="primary">Verify this device</button>
+    <output aria-live="polite"></output>`;
+  form.before(pair);
+  const device = pair.querySelector("input");
+  function showPair(error = "") {
+    title.textContent = "Connect this device";
+    note.textContent = "On your own device, paste the device code from Cloudflare D1 → pwl-study → pwl_setup. Next time, just enter your PIN.";
+    pair.hidden = false;
+    pair.querySelector("output").textContent = error;
+    device.focus();
+  }
+  pair.onsubmit = async e => {
+    e.preventDefault();
+    key = device.value.trim().toLowerCase();
+    if (!/^[0-9a-f]{48}$/.test(key)) return showPair("Paste the full 48-character device code.");
+    await init();
+  };
   async function init() {
-    if (!/^[0-9a-f]{48}$/.test(key)) {
-      note.textContent = "Open your complete private bookmark to continue.";
-      return;
-    }
+    if (!/^[0-9a-f]{48}$/.test(key)) return showPair();
+    pair.querySelector("button").disabled = true;
     try {
       setup = (await request({})).setup;
+      pair.hidden = true;
+      device.value = "";
       title.textContent = setup ? "Set your PIN" : "Welcome back";
       note.textContent = setup
-        ? "Choose four digits. Keep your full bookmark and PIN private."
+        ? "Choose four digits and repeat them below."
         : "Enter your 4-digit PIN to open your tracker.";
       confirm.hidden = !setup;
       confirm.required = setup;
@@ -47,7 +67,9 @@
       form.hidden = false;
       pin.focus();
     } catch (e) {
-      note.textContent = e.message;
+      showPair(e.message);
+    } finally {
+      pair.querySelector("button").disabled = false;
     }
   }
   for (let input of [pin, confirm])
@@ -63,6 +85,7 @@
     msg.textContent = "Checking…";
     try {
       let result = await request({ pin: pin.value, create: setup });
+      localStorage.pwlDevice = key;
       form.reset();
       await openTracker(result);
       box.remove();
@@ -73,7 +96,6 @@
       pin.focus();
     }
   };
-  window.addEventListener("hashchange", () => location.reload());
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) location.reload();
   });
