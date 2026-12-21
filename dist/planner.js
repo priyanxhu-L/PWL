@@ -423,15 +423,15 @@ function choose(d) {
   month = d.slice(0, 7);
   render();
 }
-function setDay(kind, minutes, d = selected, reason = "") {
+function setDay(kind, minutes, d = selected, reason = "", baseMinutes) {
   let next = data.filter((x) => !(x.t === 10 && x.sem == sem && x.date === d));
   if (kind)
-    next.push({ t: 10, id: uid(), sem, date: d, kind, minutes, reason });
+    next.push({ t: 10, id: uid(), sem, date: d, kind, minutes, reason, baseMinutes });
   selected = d;
   month = d.slice(0, 7);
   save(next);
 }
-function requestDay(kind, minutes, d = selected) {
+function requestDay(kind, minutes, d = selected, baseMinutes) {
   const old = dayInfo(d),
     ex = upcoming().find((e) => e.date >= d && gap(e.date) <= 14),
     force = ["Illness", "Emergency", "Medical", "Reset"].includes(kind);
@@ -452,15 +452,14 @@ function requestDay(kind, minutes, d = selected) {
   const lost = planned
     ? Math.max(0, sum(planned.items, "m") - Math.max(0, minutes - studied(d)))
     : 0;
-  const behind =
-    ex && list(7).some((t) => ex.sub && t.sub == ex.sub && !t.done);
+  const examWeekOuting = ex && gap(ex.date) <= 7 && kind === "Outing";
   if (
     !force &&
     ex &&
-    old.minutes > minutes &&
+    (old.minutes > minutes || examWeekOuting) &&
     (lost ||
       newPlan.missed > plan.missed ||
-      (behind && gap(ex.date) <= 7 && kind === "Outing"))
+      examWeekOuting)
   ) {
     formBox(
       "Before you change this day",
@@ -487,39 +486,38 @@ function requestDay(kind, minutes, d = selected) {
           v.reason.trim() &&
           confirm("Apply anyway and replan unfinished work?")
         )
-          setDay(kind, minutes, d, v.reason);
+          setDay(kind, minutes, d, v.reason, baseMinutes);
       },
       "Override anyway",
     );
     return;
   }
-  setDay(kind === "Reset" ? "" : kind, minutes, d);
+  setDay(kind === "Reset" ? "" : kind, minutes, d, "", baseMinutes);
 }
 function tell() {
-  const v = $("tell").value.toLowerCase(),
-    d = /kal|tomorrow/.test(v)
-      ? date(1)
-      : /today|aaj/.test(v)
-        ? date()
-        : selected;
-  const h = v.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|ghante|ghanta)\b/);
-  if (/medical|doctor|hospital/.test(v)) requestDay("Medical", 0, d);
-  else if (/ill|sick|fever|bimar|tabiyat/.test(v)) requestDay("Illness", 0, d);
-  else if (/emergency/.test(v)) requestDay("Emergency", 0, d);
-  else if (
-    /going out|outing|bahar|baahar|jaa? raha|jaa? rha|travel|busy|away|kahi|movie|picture/.test(
-      v,
-    )
-  )
-    requestDay(
-      "Outing",
-      h ? Math.max(0, dayInfo(d).minutes - Number(h[1]) * 60) : 0,
-      d,
-    );
-  else if (/holiday|chh?utt?i|off/.test(v)) requestDay("Holiday", 540, d);
-  else if (h) requestDay("Custom", Math.round(+h[1] * 60), d);
-  else
-    alert("Try “kal holiday hai”, “aaj 2 hours outing”, or add a study block.");
+  const v = $("tell").value.trim().toLowerCase();
+  const today = /\b(today|aaj)\b/.test(v);
+  const tomorrow = /\b(kal|tomorrow)\b/.test(v);
+  const d = tomorrow ? date(1) : today ? date() : selected;
+  const duration = /\b(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|ghante|ghanta|ghantey|minutes?|mins?|min)\b/g;
+  const times = [...v.matchAll(duration)];
+  const minutes = Math.round(times.reduce((n, [, amount, unit]) =>
+    n + Number(amount) * (unit.startsWith("min") ? 1 : 60), 0));
+  if ((today && tomorrow) || /\b(no|not|nahi|nhi|cancel|parso|yesterday)\b/.test(v)
+      || minutes > 1440 || /\d/.test(v.replace(duration, "")))
+    return alert("Plan unchanged. Choose one day and enter available hours manually.");
+  const holiday = /\b(holiday|chh?utt?i|off)\b/.test(v);
+  if (/\b(medical|doctor|hospital)\b/.test(v)) requestDay("Medical", 0, d);
+  else if (/\b(ill|sick|fever|bimar|beemar|tabiyat)\b/.test(v)) requestDay("Illness", 0, d);
+  else if (/\bemergency\b/.test(v)) requestDay("Emergency", 0, d);
+  else if (/\b(going out|outing|bahar|baahar|jaa? raha|jaa? rha|travel|busy|away|kahi|movie|picture)\b/.test(v)) {
+    // Replace the day's total outing time, even if Update is pressed twice.
+    const previous = list(10).find(x => x.date === d);
+    const base = holiday ? 540 : previous?.baseMinutes ?? dayInfo(d).minutes;
+    requestDay("Outing", times.length ? Math.max(0, base - minutes) : 0, d, base);
+  } else if (times.length) requestDay("Custom", minutes, d);
+  else if (holiday) requestDay("Holiday", 540, d);
+  else alert("Try “kal holiday hai”, “aaj 2 hours outing”, or add a study block.");
 }
 function focusPanel() {
   let ex = upcoming()[0];
@@ -616,6 +614,7 @@ function calendar() {
       "Update availability",
       '<div class=tools><input id=tell aria-label="Availability" placeholder="Kal holiday hai / Aaj 2 hours outing">' +
         btn("Update plan", "tell()", "dark") +
+        '<small class=muted>Enter total outing time for the day, e.g. 1 hr 30 min. A new entry replaces the previous duration.</small>' +
         "</div>",
     ) +
     "<div class=grid><section class=card><div class=tabs>" +
