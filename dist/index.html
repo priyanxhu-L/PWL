@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>PWL · Study desk</title>
+  <link rel="stylesheet" href="/style.css" />
+  <div id="gate">
+    <section>
+      <strong><i>P</i> PWL</strong>
+      <h1>Private study desk</h1>
+      <p>Checking your bookmark…</p>
+      <form hidden autocomplete="off">
+        <input
+          type="password"
+          inputmode="numeric"
+          pattern="[0-9]{4}"
+          maxlength="4"
+          required
+          name="pin"
+          aria-label="Four digit PIN"
+          placeholder="4-digit PIN"
+        /><input
+          hidden
+          type="password"
+          inputmode="numeric"
+          pattern="[0-9]{4}"
+          maxlength="4"
+          name="repeat"
+          aria-label="Repeat PIN"
+          placeholder="Repeat PIN"
+        /><button class="primary">Unlock</button
+        ><output aria-live="polite"></output>
+      </form>
+    </section>
+  </div>
+  <aside id="nav"></aside>
+  <main id="app"></main>
+  <dialog id="modal"><form id="form"></form></dialog>
+  <script src="fflate.js"></script>
+  <script src="app.js"></script>
+  <script src="exams.js"></script>
+  <script src="files.js"></script>
+  <script src="planner.js"></script>
+  <script src="sync.js"></script>
+  <script src="gate.js"></script>
+</html>
