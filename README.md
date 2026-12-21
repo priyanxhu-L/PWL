@@ -1,6 +1,6 @@
 # PWL
 
-Use your existing private bookmark to open the current site. Keep the full bookmark outside this repository. The source package contains neither your PIN nor your records. It cannot recover a lost bookmark.
+Open https://pwl.priyanxhu.workers.dev on a trusted browser. Pair it once using the private device code from Cloudflare D1 (pwl-study → pwl_setup), then unlock with the PIN. Clearing browser storage requires pairing again. Never commit codes, PINs or backups.
 
 ## Daily use
 
@@ -24,8 +24,4 @@ Use your existing private bookmark to open the current site. Keep the full bookm
 
 ## Private development
 
-This folder can be the root of your private student GitHub repository. Use main as the default branch. Do not add production backups, tokens, passwords or your private bookmark. Check the collaborator username before granting write access.
-
-For a future development environment with Node 24, run node build.mjs followed by node tests/check.mjs. Tests use a temporary key and an in-memory database. No live user data is accessed.
-
-The included GitHub workflow checks pushes to main and pull requests. Deployment is off by default. No external service is configured by unzipping. Do not run deploy.cmd until you intend to deploy independently. For future deployment choose a unique Worker name if pwl already exists in your account, keep the database ID generated on first deployment, and retain the complete private URL fragment after #. A fresh database requires its own PIN setup and restore of your saved ZIP. For optional automatic updates, configure a protected production environment, the existing D1 database ID in wrangler.jsonc as valid JSON, restricted CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN secrets and the PWL_DEPLOY variable set to enabled only after review.
+Use Node 24. Run node build.mjs and node tests/check.mjs. Tests use synthetic data and an in-memory database. Production uses the existing pwl-study database. Never use production for tests. Keep deployments disabled until production access is configured. Drive backups are scheduled separately in ChatGPT and depend on its Cloudflare and Drive connections.
