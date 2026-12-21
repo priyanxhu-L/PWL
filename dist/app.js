@@ -167,10 +167,10 @@ function toggle(id) {
 function removeItem(id) {
   if (data.some((x) => x.sub == id))
     return alert("Move the linked records first.");
-  if (!confirm("Delete this entry?")) return;
   const item = find(id);
+  if (!confirm(item.snapshot ? "Remove this total and restore any previous counts?" : "Delete this entry?")) return;
   if (
-    save(data.filter((x) => x.id !== id)) &&
+    save(data.filter((x) => x.id !== id).map(x => x.replacedBy === id ? {...x, replacedBy:null} : x)) &&
     item.hash &&
     !data.some((x) => x.hash === item.hash)
   )
@@ -256,7 +256,7 @@ function edit(t, id, sub = filter, day = page === 10 ? selected : date()) {
     );
   if (t === 5)
     content +=
-      field("total", "Classes held", x.total ?? 1, "number", "required min=1") +
+      field("total", "Classes held", x.total ?? 1, "number", x.snapshot ? "required min=0" : "required min=1") +
       field(
         "present",
         "Classes attended",
@@ -340,7 +340,7 @@ function entry(x) {
     x.date && fmt(x.date),
     x.time,
     x.score,
-    t === 5 ? x.present + " / " + x.total + " · " + pct([x]) : "",
+    t === 5 ? x.present + " / " + x.total : "",
     t === 1 ? hours(+x.minutes) : "",
     t === 11 ? hours(+x.minutes) + " planned" : "",
     x.reminder && !x.done && x.date <= date(1) ? "Reminder · due soon" : "",
@@ -446,7 +446,7 @@ function overview() {
     "<div class=stats>" +
     metric(1, 1, "Self-study", hours(week), "Last 7 days") +
     metric(3, 3, "Library", list(3).length, inbox.length + " in inbox") +
-    metric(5, 5, "Attendance", pct(list(5)), "85% goal · 90% stretch") +
+    metric(5, 5, "Attendance", pct(currentAttendance()), "85% goal · 90% stretch") +
     metric(4, 4, "Exams", exams.length, "Upcoming") +
     "</div>" +
     timerPanel() +
@@ -485,7 +485,7 @@ function records() {
   let a = list(page)
     .filter((x) => !filter || x.sub == filter)
     .sort(byDate);
-  if (page === 5) a.reverse();
+
   if (page === 4)
     a.sort(
       (x, y) =>
@@ -493,9 +493,7 @@ function records() {
     );
   return section(
     names[page],
-    (page === 5
-      ? attendance(a)
-      : page === 7
+    (page === 7
         ? "<p class=muted>" +
           a.filter((x) => x.done).length +
           " of " +
@@ -520,7 +518,7 @@ function quick() {
         ["Start timer", "startClock()"],
         ["Pending lab work", "edit(12)"],
         ["Exam", "edit(4)"],
-        ["Attendance", "edit(5)"],
+        ["Attendance", "scanAttendance()"],
         ["Subject", "edit(6)"],
         ["Syllabus topic", "edit(7)"],
       ]
@@ -557,7 +555,7 @@ function render() {
     esc(syncText) +
     "</span></div></footer>";
   let action =
-    page === 3
+    page === 5 ? btn("Upload screenshot", "scanAttendance()", "primary") : page === 3
       ? btn("＋ Quick upload", "uploadBox(filter)", "primary")
       : page === 1
         ? btn("＋ Log study", "sessionForm()", "primary")
@@ -571,6 +569,7 @@ function render() {
       0: overview,
       1: studyPanel,
       3: library,
+      5: attendance,
       6: subjects,
       9: settings,
       10: calendar,
