@@ -173,7 +173,7 @@ export default {
       }
       if (req.method === "DELETE") {
         const records = await bucket.get("semester.json");
-        if (records && (await records.json()).some((r) => r.hash === file[1]))
+        if (records && (await records.json()).some((r) => (r.item || r).hash === file[1]))
           return reply({}, 409);
         await bucket.delete(k);
         return reply({ ok: true });
