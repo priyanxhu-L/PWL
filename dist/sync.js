@@ -1,5 +1,11 @@
 let tag = "",
-  busy = false;
+  busy = false,
+  conflict = false;
+function showConflict() {
+  if (!$("conflict"))
+    $("app").insertAdjacentHTML("afterbegin", "<div id=conflict class=card>Another device has changes. Export a backup first. " +
+      btn("Export backup", "backup()") + btn("Load cloud copy", "cloudCopy()") + btn("Use this device", "useLocal()") + "</div>");
+}
 function statusText(v) {
   syncText = v;
   if ($("sync")) $("sync").textContent = v;
@@ -30,14 +36,7 @@ async function sync() {
     ) {
       if (localStorage.waitSync || (!tag && data.length)) {
         statusText("Sync conflict · open Settings");
-        if (page == 9 && !$("conflict"))
-          $("app").insertAdjacentHTML(
-            "beforeend",
-            "<div id=conflict class=card>Another device has changes. Export a backup first. " +
-              btn("Load cloud copy", "cloudCopy()") +
-              btn("Use this device", "useLocal()") +
-              "</div>",
-          );
+        conflict = true;
         window.cloudCopy = () => {
           if (confirm("Replace this device’s records with the cloud copy?")) {
             data = migrate(remote);
@@ -49,10 +48,12 @@ async function sync() {
         window.useLocal = () => {
           if (confirm("Replace cloud records with this device’s copy?")) {
             tag = localStorage.cloudTag = version;
+            conflict = false;
             queueSync();
             $("conflict")?.remove();
           }
         };
+        showConflict();
         return;
       }
       data = migrate(remote);
@@ -74,6 +75,8 @@ async function sync() {
         await cacheData();
       }
     }
+    conflict = false;
+    $("conflict")?.remove();
     statusText("Cloud synced");
   } catch {
     statusText("Sync pending · retry in Backup");
@@ -87,6 +90,7 @@ function startApp() {
   window.addEventListener("focus", sync);
   setInterval(sync, 45000);
   setInterval(tick, 1000);
+  setInterval(purgeTrash, 60000);
 }
 let sessionKey,
   storageKey,

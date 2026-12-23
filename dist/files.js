@@ -53,8 +53,21 @@ function library() {
       "</select></div><div id=fileList>" +
       fileList() +
       "</div>",
-    btn("＋ Text note or Drive link", "editFile()", ""),
+    btn("Organise several", "bulkBox()", "") + btn("＋ Text note or Drive link", "editFile()", ""),
   );
+}
+function bulkBox() {
+  const inbox = filesSorted().filter((x) => !x.sub);
+  if (!inbox.length) return alert("Inbox is empty.");
+  formBox("Organise several files",
+    inbox.map((x) => "<label class=check><input type=checkbox name=pick value=" + x.id + "> " + esc(x.title || x.filename) + "</label>").join("") + fileFields({}),
+    (v) => {
+      const ids = new Set([...$("form").querySelectorAll("[name=pick]:checked")].map((e) => +e.value));
+      if (!ids.size) throw Error("Select at least one file.");
+      delete v.pick;
+      if (v.category === "Miscellaneous") v.star = false;
+      save(data.map((x) => (ids.has(x.id) ? { ...x, ...v } : x)));
+    });
 }
 function refreshFiles() {
   $("fileList").innerHTML = fileList();
@@ -377,7 +390,10 @@ async function preview(id) {
 }
 async function backup() {
   try {
-    const snapshot = JSON.stringify(data),
+    const kept = data.filter((x) => x.t !== 9),
+      snapshot = JSON.stringify(kept);
+    if (!kept.length && !confirm("There is nothing to back up. Export an empty file anyway?")) return;
+    const
       files = { "records.json": new Uint8Array(fflate.strToU8(snapshot)) };
     for (let x of JSON.parse(snapshot))
       if (x.hash && !files[x.hash]) {
@@ -390,7 +406,9 @@ async function backup() {
       }),
       "PWL-" + date() + ".zip",
     );
+    if (kept.length) localStorage.backupAt = Date.now();
     statusText("Backup downloaded");
+    render();
   } catch (e) {
     alert("Backup incomplete. " + e.message);
   }
@@ -431,6 +449,7 @@ async function restore(file) {
       )
     )
       throw Error("Invalid backup");
+    if (!rows.some((x) => x.t !== 9)) throw Error("This backup is empty. Nothing was changed.");
     if (
       !confirm(
         "Replace your records with " +

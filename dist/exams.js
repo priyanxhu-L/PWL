@@ -248,6 +248,14 @@ function parseAttendance(text) {
       label = "";
       continue;
     }
+    line = line.replace(/^(?=\S*\d)[A-Z0-9]{6,8}\s+(?=[A-Z])/i, "").replace(/(\d\s+\d+)\s+[a-z|]{1,2}$/i, "$1");
+    const q = line.match(/\s(\d{1,4})\s+(\d{1,4})\s+(\d{1,4})\s+\d{1,3}$/);
+    if (q && +q[1] === +q[2] + +q[3]) line = line.replace(/\s+\d+\s+\d+$/, "");
+    const t = line.match(/^(.*\s)?(\d{1,4})\s+(\d{1,4})\s+(\d{1,4})$/);
+    if (t) {
+      const lo = Math.min(t[2], t[3]), hi = Math.max(t[2], t[3]);
+      if (Math.abs((lo / hi) * 100 - t[4]) < 1 || hi - lo === +t[4]) line = line.replace(/\s+\d+$/, "");
+    }
     const m = line.match(/^(.*?)(?:\s+|^)(\d{1,4})(?:\s*[/⁄]\s*|\s+of\s+|\s+)(\d{1,4})$/i);
     if (!m) {
       label = /[a-z]/i.test(line) ? line : "";
@@ -335,7 +343,7 @@ async function readAttendance(file) {
     status.textContent = "Loading text reader…";
     image = await createImageBitmap(file);
     const canvas = document.createElement("canvas");
-    const scale = Math.min(2,2400/Math.max(image.width,image.height));
+    const scale = Math.min(2,3600/Math.max(image.width,image.height));
     canvas.width = Math.round(image.width*scale);
     canvas.height = Math.round(image.height*scale);
     const ctx = canvas.getContext("2d");

@@ -170,11 +170,42 @@ function removeItem(id) {
   const item = find(id);
   if (!confirm(item.snapshot ? "Remove this total and restore any previous counts?" : "Delete this entry?")) return;
   if (
-    save(data.filter((x) => x.id !== id).map(x => x.replacedBy === id ? {...x, replacedBy:null} : x)) &&
+    save([...data.filter((x) => x.id !== id).map(x => x.replacedBy === id ? {...x, replacedBy:null} : x),
+      ...([5, 6].includes(item.t) ? [] : [{ id: uid(), t: 9, sem: item.sem, at: Date.now(), item }])]) &&
+    [5, 6].includes(item.t) &&
     item.hash &&
     !data.some((x) => x.hash === item.hash)
   )
     cleanupFile(item.hash);
+}
+const KEEP = 12 * 3600000;
+function undelete(id) {
+  const r = find(id);
+  if (!r) return;
+  const item = r.item.sub && !find(r.item.sub) ? { ...r.item, sub: "" } : r.item;
+  save([item, ...data.filter((x) => x.id !== id)], false);
+}
+function purgeTrash() {
+  const old = data.filter((x) => x.t === 9 && Date.now() - x.at >= KEEP);
+  if (!unlocked || !old.length || syncText !== "Cloud synced") return;
+  if (!save(data.filter((x) => !old.includes(x)), false)) return;
+  for (const { item } of old)
+    if (item.hash && !data.some((x) => (x.item || x).hash === item.hash)) cleanupFile(item.hash);
+}
+function trashSection() {
+  return section("Recently deleted", '<p class=muted>Kept for 12 hours. Attendance and subjects are deleted directly.</p>' +
+    (list(9).filter((x) => Date.now() - x.at < KEEP).map((x) => '<div class="row entry"><b>' +
+      esc(x.item.title || x.item.filename || "Study log") + "</b>" + btn("Restore", "undelete(" + x.id + ")") + "</div>").join("") || "<p>Nothing here.</p>"));
+}
+function backupReminder() {
+  if (!localStorage.backupAt) localStorage.backupAt = Date.now();
+  return Date.now() - localStorage.backupAt < 14 * 86400000 ? "" :
+    section("Backup due", "<p class=muted>Two weeks have passed. Export a backup now.</p>", btn("Export backup", "backup()", "dark"));
+}
+function findFiles(v) {
+  go(3);
+  q = v;
+  render();
 }
 function field(name, label, value = "", type = "text", attrs = "required") {
   return (
@@ -443,6 +474,8 @@ function overview() {
     inbox = list(3).filter((x) => !x.sub);
   return (
     banner() +
+    backupReminder() +
+    '<div class=tools><input type=search aria-label="Search files" placeholder="Search files, then press Enter" onchange="if(this.value.trim())findFiles(this.value)"></div>' +
     "<div class=stats>" +
     metric(1, 1, "Self-study", hours(week), "Last 7 days") +
     metric(3, 3, "Library", list(3).length, inbox.length + " in inbox") +
@@ -600,6 +633,7 @@ function render() {
     action +
     "</div></header>" +
     content;
+  if (conflict) showConflict();
   if (page === 9 && !busy) sync();
   tick();
 }
@@ -702,6 +736,7 @@ function settings() {
         btn("Export full backup", "backup()", "primary") +
         '<label>Restore ZIP or previous JSON backup<input type=file accept=".zip,.json" onchange="restore(this.files[0])"></label><p class=muted>Keep exports private. They include files and records, but not the PIN or semester access permissions.</p>',
     ) +
+    trashSection() +
     section(
       "Lab work",
       list(12).map(entry).join(""),
