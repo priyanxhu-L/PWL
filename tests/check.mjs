@@ -137,3 +137,4 @@ for (const t of [85,90])
       }
     }
 console.log("Planner, exam and attendance checks passed.");
+await import("./features.mjs");
