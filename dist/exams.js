@@ -241,6 +241,7 @@ function parseAttendance(text) {
   let label = "";
   for (let line of text.split(/\r?\n/)) {
     line = line.replace(/[|\s]+/g," ").trim()
+      .replace(/(\d)\s+(?:\[[^\]]{0,3}\]|\([^)]{0,3}\)|[+＋⊞田*]{1,3}[\]\)]?)\s*$/, "$1")
       .replace(/\s*\d+(?:[.,]\d+)?\s*%\s*$/, "")
       .replace(/\s+\d+[.,]\d+$/, "").trim();
     if (!line || /^(?:grand total|overall|total|average)\b/i.test(line) ||
