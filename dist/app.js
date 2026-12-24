@@ -37,7 +37,9 @@ const icon = (i, w = 19) =>
     String(v ?? "")
       .replaceAll("&", "&amp;")
       .replaceAll("<", "&lt;")
-      .replaceAll('"', "&quot;"),
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;"),
   date = (offset = 0) => {
     let d = new Date();
     d.setDate(d.getDate() + offset);
@@ -156,8 +158,10 @@ function go(p, sub = "") {
   filter = sub;
   q = "";
   category = "";
+  unit = "";
   view = "all";
   render();
+  if (p === 9 && !busy) sync();
   window.scrollTo(0, 0);
 }
 function toggle(id) {
@@ -168,6 +172,7 @@ function removeItem(id) {
   if (data.some((x) => x.sub == id))
     return alert("Move the linked records first.");
   const item = find(id);
+  if (!item) return;
   if (!confirm(item.snapshot ? "Remove this total and restore any previous counts?" : "Delete this entry?")) return;
   if (
     save([...data.filter((x) => x.id !== id).map(x => x.replacedBy === id ? {...x, replacedBy:null} : x),
@@ -634,7 +639,6 @@ function render() {
     "</div></header>" +
     content;
   if (conflict) showConflict();
-  if (page === 9 && !busy) sync();
   tick();
 }
 async function readTerms() {

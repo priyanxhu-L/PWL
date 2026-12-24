@@ -24,7 +24,6 @@ function unitSelect(value = "") {
   );
 }
 function library() {
-  unit = "";
   return section(
     "Your files",
     "<div class=tabs>" +
@@ -49,7 +48,7 @@ function library() {
       '</select><select aria-label="Category" onchange="category=this.value;refreshFiles()"><option value="">All categories</option>' +
       options(types, category) +
       '</select><select aria-label="Unit" onchange="unit=this.value;refreshFiles()"><option value="">All units</option>' +
-      options(["Unit 1", "Unit 2", "Unit 3", "Unit 4", "Unit 5"], "") +
+      options(["Unit 1", "Unit 2", "Unit 3", "Unit 4", "Unit 5"], unit) +
       "</select></div><div id=fileList>" +
       fileList() +
       "</div>",
@@ -362,12 +361,12 @@ async function preview(id) {
   let el = $("viewer");
   try {
     const b = decode(await fileBody(x)),
-      ext = x.filename.split(".").pop().toLowerCase();
+      ext = (x.filename || "").split(".").pop().toLowerCase();
     if (!el.isConnected) return;
     if (["jpg", "jpeg", "webp", "png", "gif", "pdf"].includes(ext)) {
       let url = URL.createObjectURL(
         new Blob([b], {
-          type: ext === "pdf" ? "application/pdf" : "image/" + ext,
+          type: ext === "pdf" ? "application/pdf" : "image/" + (ext === "jpg" ? "jpeg" : ext),
         }),
       );
       $("modal").addEventListener("close", () => URL.revokeObjectURL(url), {
