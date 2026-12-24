@@ -19,4 +19,8 @@ assert.equal(run("data.length + cleaned.join()"), "0h");
 assert.equal(run("backupReminder()"), "");
 store.backupAt = Date.now() - 15 * 86400000;
 assert.match(run("backupReminder()"), /Backup due/);
+assert.equal(run(`esc("<a href='x'>&")`), "&lt;a href=&#39;x&#39;&gt;&amp;");
+run(`removeItem(999999)`);
+run(`unit = "Unit 3"`);
+assert.match(run("library()"), /<option selected>Unit 3<\/option>/);
 console.log("Feature checks passed.");

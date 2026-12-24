@@ -100,6 +100,8 @@ export default {
     }
     const file = /^\/files\/([a-f0-9]{64})$/.exec(path);
     if (!file && path != "/terms" && path != "/records") {
+      if (path == "/favicon.ico")
+        return new Response(null, { status: 204, headers });
       let name = path == "/" ? "/index.html" : path;
       if (!Object.hasOwn(assets, name)) return reply({}, 404);
       return new Response(assets[name], {
@@ -131,7 +133,13 @@ export default {
       const terms = current ? await current.json() : { open: 3, completed: [] };
       if (req.method === "GET") return reply(terms);
       if (req.method !== "POST") return reply({}, 405);
-      const { key, pin, level, finish } = await req.clone().json();
+      let payload;
+      try {
+        payload = await req.clone().json();
+      } catch {
+        return reply({}, 400);
+      }
+      const { key, pin, level, finish } = payload || {};
       if (!Number.isInteger(level) || level < 3 || level > 7)
         return reply({}, 400);
       const check = await auth(
@@ -205,8 +213,14 @@ export default {
     if (req.method != "PUT" || !req.headers.has("X-Version"))
       return reply({}, 403);
     let body = await req.text(),
-      tag = req.headers.get("X-Version");
-    if (body.length > 6000000 || !Array.isArray(JSON.parse(body)))
+      tag = req.headers.get("X-Version"),
+      parsed;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return reply({}, 400);
+    }
+    if (body.length > 6000000 || !Array.isArray(parsed))
       return reply({}, 400);
     let item = await bucket.put("semester.json", body, {
       onlyIf: tag ? { etagMatches: tag } : { etagDoesNotMatch: "*" },

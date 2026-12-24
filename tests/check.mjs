@@ -81,6 +81,16 @@ assert.equal((await fetcher(path, { method: "DELETE", headers })).status, 200);
 assert.equal((await fetcher(path, { headers })).status, 404);
 for (let i = 1; i <= 5; i++)
   assert.equal((await login("9999")).status, i === 5 ? 429 : 401);
+assert.equal((await fetcher("/favicon.ico")).status, 204);
+assert.equal((await fetcher("/.gitignore")).status, 404);
+assert.equal(
+  (await fetcher("/records", { method: "PUT", headers, body: "{bad json" })).status,
+  400,
+);
+assert.equal(
+  (await fetcher("/terms", { method: "POST", headers, body: "{bad json" })).status,
+  400,
+);
 console.log("PWL local checks passed.");
 
 // Run the browser planner against an isolated semester.
